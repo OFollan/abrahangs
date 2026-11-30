@@ -81,7 +81,7 @@
     <h1>Abrahangs</h1>
     <section class="timer" aria-label="Økttimer">
       <header class="status">
-        <span id="phase" role="status">Gjør deg klar</span>
+        <span id="phase" role="status">Klar</span>
         <span id="rep">Heng 1 av 20</span>
       </header>
       <div class="dial"><span id="seconds" role="timer">0:10</span></div>
@@ -110,7 +110,6 @@
     function addStep(phase, label, seconds, grip) {
       steps.push({ phase, label, grip, length: seconds * 1000, end: duration += seconds * 1000 });
     }
-    addStep('ready', 'Gjør deg klar', 10, 0);
     grips.forEach((_, index) => {
       if (index > 0) addStep('rest', 'Pause · neste grep', 20, index);
       addStep('hang', 'Heng', 10, index);
@@ -124,6 +123,7 @@
     let elapsed = 0;
     let startedAt = null;
     let frame, currentStep, lock;
+    const startDelay = 5000;
 
     async function keepScreenOn() {
       if (!navigator.wakeLock || document.hidden || startedAt === null || lock && !lock.released) return;
@@ -133,13 +133,21 @@
       } catch { /* Timeren virker også uten skjermlås. */ }
     }
 
-    function render() {
+    function delayRemaining(now) {
+      return startedAt === null ? 0 : Math.min(startDelay, Math.max(0, startedAt + elapsed - now));
+    }
+
+    function render(now = performance.now()) {
       const index = elapsed === duration ? steps.length : steps.findIndex(step => elapsed < step.end);
       const step = steps[index] || finished;
+      const delay = Math.ceil(delayRemaining(now) / 1000);
+      const ready = startedAt === null && elapsed === 0;
+      const phase = delay || ready ? 'ready' : step.phase;
+      const label = delay ? `Starter om ${delay} s` : ready ? 'Klar' : step.label;
+      if (timer.dataset.phase !== phase) timer.dataset.phase = phase;
+      if (ui.phase.textContent !== label) ui.phase.textContent = label;
       if (index !== currentStep) {
         const grip = grips[step.grip];
-        timer.dataset.phase = step.phase;
-        ui.phase.textContent = step.label;
         ui.rep.textContent = grip ? `Heng ${step.grip + 1} av ${grips.length}` : `${grips.length} av ${grips.length} heng`;
         ui.grip.textContent = grip?.name ?? '';
         ui['grip-count'].textContent = grip ? `${grip.set}/${grip.count}` : '';
@@ -155,9 +163,11 @@
 
     function jumpTo(index) {
       const step = steps[index];
+      const now = performance.now();
+      const delay = delayRemaining(now);
       elapsed = step.end - step.length;
-      if (startedAt !== null) startedAt = performance.now() - elapsed;
-      render();
+      if (startedAt !== null) startedAt = now + delay - elapsed;
+      render(now);
     }
 
     function stop() {
@@ -169,7 +179,7 @@
 
     function tick(now) {
       elapsed = Math.min(duration, Math.max(elapsed, now - startedAt));
-      render();
+      render(now);
       if (elapsed < duration) frame = requestAnimationFrame(tick);
       else stop();
     }
@@ -178,14 +188,14 @@
       const now = performance.now();
       if (startedAt === null) {
         if (elapsed === duration) elapsed = 0;
-        startedAt = now - elapsed;
+        startedAt = now + startDelay - elapsed;
         ui.start.textContent = 'Pause';
         keepScreenOn();
         tick(now);
       } else {
         elapsed = Math.min(duration, Math.max(elapsed, now - startedAt));
         stop();
-        render();
+        render(now);
       }
     };
     ui.previous.onclick = () => jumpTo(currentStep - 1);
