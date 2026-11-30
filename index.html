@@ -15,7 +15,7 @@
       --trim: clamp(16px, 5vw, 26px);
       position: relative;
       display: grid;
-      grid-template-rows: auto 1fr auto;
+      grid-template-rows: 1fr auto;
       align-items: center;
       justify-items: center;
       gap: clamp(12px, 3vh, 28px);
@@ -29,7 +29,7 @@
     }
     .timer[data-phase="hang"] { --face: #173d31; --accent: #c7e8d4; }
     .timer[data-phase="rest"] { --face: #802337; --accent: #ffe0a0; }
-    .status, .readout, .controls { width: min(100%, 440px); }
+    .readout, .controls { width: min(100%, 440px); }
     .garland {
       position: absolute;
       inset: 0;
@@ -65,9 +65,13 @@
     }
     .garland span::before { opacity: .45; }
     .garland span::after { clip-path: inset(0 calc(100% - var(--progress, 0%)) 0 0); }
-    .status { display: flex; justify-content: space-between; align-items: center; font-size: .85rem; }
-    #phase { color: var(--accent); font-weight: 750; }
-    #rep { color: #f4e4d5; }
+    #phase {
+      margin: 0 0 clamp(12px, 3vh, 24px);
+      color: var(--accent);
+      font-size: clamp(1.5rem, 6vw, 2rem);
+      font-weight: 750;
+      text-align: center;
+    }
     .dial {
       --wreath-width: clamp(10px, 4.5vw, 21px);
       position: relative;
@@ -160,11 +164,8 @@
     <div class="garland" role="progressbar" aria-label="Session progress" aria-valuenow="0">
       <span></span><span></span><span></span><span></span>
     </div>
-    <header class="status">
-      <span id="phase" role="status">Ready</span>
-      <span id="rep">Hang 1 of 20</span>
-    </header>
     <div class="readout">
+      <p id="phase" role="status">Ready</p>
       <div class="dial"><span id="seconds" role="timer">0:10</span></div>
       <h1 aria-live="polite" aria-atomic="true"><span id="grip">Half 4</span> <span id="grip-count">1/6</span></h1>
     </div>
@@ -193,7 +194,7 @@
       steps.push({ phase, label, grip, length: seconds * 1000, end: duration += seconds * 1000 });
     }
     grips.forEach((_, index) => {
-      if (index > 0) addStep('rest', 'Rest · next grip', 20, index);
+      if (index > 0) addStep('rest', 'Rest', 20, index);
       addStep('hang', 'Hang', 10, index);
     });
     const finished = { phase: 'done', label: 'Session complete' };
@@ -204,7 +205,7 @@
     const edges = [...garland.children];
     let edgeLengths = edges.map(edge => edge.offsetWidth);
     const confetti = document.querySelector('.confetti');
-    const ui = Object.fromEntries(['phase', 'rep', 'seconds', 'grip', 'grip-count', 'previous', 'start', 'next']
+    const ui = Object.fromEntries(['phase', 'seconds', 'grip', 'grip-count', 'previous', 'start', 'next']
       .map(id => [id, document.getElementById(id)]));
     let elapsed = 0;
     let startedAt = null;
@@ -296,7 +297,7 @@
       const ready = startedAt === null && elapsed === 0;
       const phase = delay || ready ? 'ready' : step.phase;
       const countdown = phase === 'rest' && seconds <= 3;
-      let label = countdown ? 'Get ready to hang' : step.label;
+      let label = step.label;
       if (delay) label = `Starting in ${delay} s`;
       else if (ready) label = 'Ready';
       if (timer.dataset.phase !== phase) timer.dataset.phase = phase;
@@ -304,7 +305,6 @@
       if (labelChanged) ui.phase.textContent = label;
       if (index !== currentStep) {
         const grip = grips[step.grip];
-        ui.rep.textContent = grip ? `Hang ${step.grip + 1} of ${grips.length}` : `${grips.length} of ${grips.length} hangs`;
         ui.grip.textContent = grip?.name ?? '';
         ui['grip-count'].textContent = grip ? `${grip.set}/${grip.count}` : '';
         ui.previous.disabled = index === 0;
