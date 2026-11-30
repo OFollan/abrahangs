@@ -181,18 +181,18 @@
       } catch { /* Timeren virker også uten lyd. */ }
     }
 
-    function chime() {
+    function chime(frequency = 1047, length = .24) {
       if (audio?.state !== 'running') return;
       const tone = audio.createOscillator();
       const volume = audio.createGain();
       const now = audio.currentTime;
-      tone.frequency.value = 1047;
+      tone.frequency.value = frequency;
       volume.gain.setValueAtTime(.001, now);
       volume.gain.exponentialRampToValueAtTime(.18, now + .01);
-      volume.gain.exponentialRampToValueAtTime(.001, now + .24);
+      volume.gain.exponentialRampToValueAtTime(.001, now + length);
       tone.connect(volume).connect(audio.destination);
       tone.start(now);
-      tone.stop(now + .24);
+      tone.stop(now + length);
     }
 
     async function playGreeting() {
@@ -234,10 +234,15 @@
     function render(now = performance.now()) {
       const index = elapsed === duration ? steps.length : steps.findIndex(step => elapsed < step.end);
       const step = steps[index] || finished;
+      const remaining = step === finished ? 0 : step.end - elapsed;
+      const seconds = Math.ceil(remaining / 1000);
       const delay = Math.ceil(delayRemaining(now) / 1000);
       const ready = startedAt === null && elapsed === 0;
       const phase = delay || ready ? 'ready' : step.phase;
-      const label = delay ? `Starter om ${delay} s` : ready ? 'Klar' : step.label;
+      const countdown = phase === 'rest' && seconds <= 3;
+      let label = countdown ? 'Klar til heng' : step.label;
+      if (delay) label = `Starter om ${delay} s`;
+      else if (ready) label = 'Klar';
       if (timer.dataset.phase !== phase) timer.dataset.phase = phase;
       if (ui.phase.textContent !== label) ui.phase.textContent = label;
       if (index !== currentStep) {
@@ -253,10 +258,11 @@
           playGreeting();
         } else if (confetti.firstChild) confetti.replaceChildren();
       }
-      const remaining = step === finished ? 0 : step.end - elapsed;
-      const clock = `0:${String(Math.ceil(remaining / 1000)).padStart(2, '0')}`;
-      if (ui.seconds.textContent !== clock) ui.seconds.textContent = clock;
+      const clock = `0:${String(seconds).padStart(2, '0')}`;
+      const secondChanged = ui.seconds.textContent !== clock;
+      if (secondChanged) ui.seconds.textContent = clock;
       dial.style.setProperty('--arc', `${step === finished ? 360 : 360 * remaining / step.length}deg`);
+      return countdown && secondChanged;
     }
 
     function jumpTo(index) {
@@ -279,8 +285,9 @@
       const previousStep = currentStep;
       const wasStarting = timer.dataset.phase === 'ready';
       elapsed = Math.min(duration, Math.max(elapsed, now - startedAt));
-      render(now);
+      const countdownTick = render(now);
       if (timer.dataset.phase !== 'ready' && (wasStarting || currentStep !== previousStep)) chime();
+      else if (countdownTick) chime(660, .09);
       if (elapsed < duration) frame = requestAnimationFrame(tick);
       else stop();
     }
