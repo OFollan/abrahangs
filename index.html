@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6eee3">
+  <meta name="theme-color" content="#771b31">
   <title>Abrahangs</title>
   <style>
-    :root { font-family: system-ui, sans-serif; color: #18362b; background: #f6eee3; }
+    :root { font-family: system-ui, sans-serif; color: #fff6e3; background: #771b31; }
     * { box-sizing: border-box; }
     body {
       margin: 0;
@@ -14,25 +14,40 @@
       display: grid;
       place-items: center;
       padding: 20px;
-      background: radial-gradient(ellipse at 50% 0, #fffaf0, transparent 72%);
+      background:
+        radial-gradient(circle, #ffda8d73 1px, transparent 1.8px) 10px 4px / 79px 69px,
+        radial-gradient(circle, #fff0c04f .7px, transparent 1.4px) 40px 22px / 53px 87px,
+        radial-gradient(ellipse at 50% 12%, #b8314a, #771b31 75%);
     }
     main { width: min(100%, 410px); }
-    h1 { margin: 0 0 14px; font-size: 1.6rem; letter-spacing: -.055em; }
+    h1 { margin: 0 0 22px; font-size: 1.6rem; letter-spacing: -.055em; }
     .timer {
-      --face: #173a30;
+      --face: #4d1525;
       --accent: #f6d996;
       position: relative;
       padding: clamp(18px, 5vw, 28px);
+      border: 1px solid #ffdd9552;
       border-radius: 24px;
       background: var(--face);
-      color: #fff8e9;
-      box-shadow: 0 14px 36px #42252429;
+      box-shadow: 0 14px 36px #300a1f66;
     }
-    .timer[data-phase="hang"] { --face: #682631; --accent: #ffe0a0; }
-    .timer[data-phase="rest"] { --accent: #bde1cc; }
+    .timer[data-phase="hang"] { --face: #802337; --accent: #ffe0a0; }
+    .timer[data-phase="rest"] { --face: #173d31; --accent: #c7e8d4; }
+    .garland {
+      position: absolute;
+      inset: -11px 16px auto;
+      height: 22px;
+      border-radius: 48% 48% 50% 50%;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 12px 8px, #fff8cf 1px, #ffca6f 2px 3px, transparent 5px) 0 2px / 43px 22px repeat-x,
+        radial-gradient(circle at 33px 9px, #ffaca5 1px, #cf324b 2px 4px, transparent 5px) 0 4px / 43px 22px repeat-x,
+        repeating-linear-gradient(128deg, #1c4632 0 6px, #29583b 6px 10px, #386747 10px 12px);
+      box-shadow: 0 2px 7px #260b1c80;
+    }
     .status { display: flex; justify-content: space-between; align-items: center; font-size: .85rem; }
     #phase { color: var(--accent); font-weight: 750; }
-    #rep { color: #c4cec0; }
+    #rep { color: #f4e4d5; }
     .dial {
       display: grid;
       place-items: center;
@@ -86,13 +101,19 @@
     .confetti { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
     .confetti span {
       position: absolute;
-      top: -12px;
-      width: 7px;
-      height: 11px;
+      top: -18px;
+      width: 8px;
+      height: 13px;
       border-radius: 2px;
-      animation: confetti-fall 1.6s ease-in both;
+      animation: confetti-fall 2.1s ease-in both;
     }
-    .confetti span:nth-child(3n) { height: 7px; border-radius: 50%; }
+    .confetti span:nth-child(3n) { height: 8px; border-radius: 50%; }
+    .confetti span:nth-child(4n) {
+      width: 17px;
+      height: 17px;
+      border-radius: 0;
+      clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+    }
     @keyframes confetti-fall {
       75% { opacity: 1; }
       to { top: 100%; transform: translateX(var(--drift)) rotate(400deg); opacity: 0; }
@@ -103,6 +124,7 @@
   <main>
     <h1>Abrahangs</h1>
     <section class="timer" aria-label="Økttimer">
+      <div class="garland" aria-hidden="true"></div>
       <header class="status">
         <span id="phase" role="status">Klar</span>
         <span id="rep">Heng 1 av 20</span>
@@ -147,7 +169,7 @@
       .map(id => [id, document.getElementById(id)]));
     let elapsed = 0;
     let startedAt = null;
-    let frame, currentStep, lock, audio;
+    let frame, currentStep, lock, audio, greeting;
     const startDelay = 5000;
 
     function enableSound() {
@@ -156,6 +178,10 @@
       try {
         audio ??= new Audio();
         audio.resume().catch(() => {});
+        greeting ??= fetch('merry-christmas.wav')
+          .then(response => response.arrayBuffer())
+          .then(bytes => audio.decodeAudioData(bytes))
+          .catch(() => { greeting = undefined; });
       } catch { /* Timeren virker også uten lyd. */ }
     }
 
@@ -173,14 +199,23 @@
       tone.stop(now + .24);
     }
 
+    async function playGreeting() {
+      const clip = await greeting;
+      if (!clip || timer.dataset.phase !== 'done' || audio.state !== 'running') return;
+      const voice = audio.createBufferSource();
+      voice.buffer = clip;
+      voice.connect(audio.destination);
+      voice.start(audio.currentTime + .26);
+    }
+
     function celebrate() {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const colors = ['#f6cc77', '#e5676e', '#fff7e4', '#8ad2a9'];
-      const pieces = Array.from({ length: 26 }, (_, index) => {
+      const colors = ['#ffda71', '#f44d63', '#fff7e4', '#93d6a5'];
+      const pieces = Array.from({ length: 42 }, (_, index) => {
         const piece = document.createElement('span');
         piece.style.left = `${Math.random() * 100}%`;
-        piece.style.background = colors[index % colors.length];
-        piece.style.animationDelay = `${Math.random() * .55}s`;
+        piece.style.background = colors[(index + 1) % colors.length];
+        piece.style.animationDelay = `${Math.random() * .65}s`;
         piece.style.setProperty('--drift', `${Math.random() * 120 - 60}px`);
         piece.addEventListener('animationend', () => piece.remove(), { once: true });
         return piece;
@@ -217,8 +252,10 @@
         ui.previous.disabled = index === 0;
         ui.next.disabled = index >= steps.length - 1;
         currentStep = index;
-        if (step === finished) celebrate();
-        else if (confetti.firstChild) confetti.replaceChildren();
+        if (step === finished) {
+          celebrate();
+          playGreeting();
+        } else if (confetti.firstChild) confetti.replaceChildren();
       }
       const remaining = step === finished ? 0 : step.end - elapsed;
       const clock = `0:${String(Math.ceil(remaining / 1000)).padStart(2, '0')}`;
