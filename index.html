@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f2e8">
+  <title>Abrahangs</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #18251d; background: #f4f2e8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100svh; display: grid; place-items: center; padding: 20px; }
+    main { width: min(100%, 410px); }
+    h1 { margin: 0 0 14px; font-size: 1.6rem; letter-spacing: -.055em; }
+    .timer {
+      --face: #1d2b23;
+      --accent: #e0efaa;
+      padding: clamp(18px, 5vw, 28px);
+      border-radius: 24px;
+      background: var(--face);
+      color: #f9faef;
+      box-shadow: 0 14px 36px #1d2b231f;
+    }
+    .timer[data-phase="hang"] { --face: #263510; --accent: #ddf38d; }
+    .timer[data-phase="rest"] { --accent: #b5ddd3; }
+    .status { display: flex; justify-content: space-between; align-items: center; font-size: .85rem; }
+    #phase { color: var(--accent); font-weight: 750; }
+    #rep { color: #c4cec0; }
+    .dial {
+      display: grid;
+      place-items: center;
+      width: min(76%, 232px);
+      aspect-ratio: 1;
+      margin: 28px auto 22px;
+      border-radius: 50%;
+      background: conic-gradient(var(--accent) var(--arc, 360deg), #ffffff25 0);
+    }
+    #seconds {
+      display: grid;
+      place-items: center;
+      width: calc(100% - 12px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--face);
+      font-size: clamp(2.25rem, 12vw, 4.25rem);
+      font-weight: 680;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -.06em;
+    }
+    h2 {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: baseline;
+      gap: .4rem;
+      margin: 0;
+      font-size: clamp(1.25rem, 6vw, 1.75rem);
+      line-height: 1.15;
+      min-height: 1.15em;
+    }
+    #grip-count { color: var(--accent); font-size: .65em; font-variant-numeric: tabular-nums; }
+    #grip-count:empty { display: none; }
+    .controls { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 8px; margin-top: 14px; }
+    button {
+      min-height: 50px;
+      padding: 0 8px;
+      border: 0;
+      border-radius: 12px;
+      background: #ffffff17;
+      color: inherit;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #start { background: var(--accent); color: #18251d; }
+    button:disabled { opacity: .45; cursor: default; }
+    button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Abrahangs</h1>
+    <section class="timer" aria-label="Økttimer">
+      <header class="status">
+        <span id="phase" role="status">Gjør deg klar</span>
+        <span id="rep">Heng 1 av 20</span>
+      </header>
+      <div class="dial"><span id="seconds" role="timer">0:10</span></div>
+      <h2 aria-live="polite" aria-atomic="true"><span id="grip">Half 4</span> <span id="grip-count">1/6</span></h2>
+      <div class="controls">
+        <button id="previous" type="button" disabled>Forrige</button>
+        <button id="start" type="button">Start</button>
+        <button id="next" type="button">Neste</button>
+      </div>
+    </section>
+  </main>
+  <script>
+    // Grepsrekkefølge fra Emils følg-med-video: https://youtu.be/3FNZdixeuZw
+    const grips = [
+      [6, 'Half 4'],
+      [6, 'F3 Open'],
+      [2, 'F2 Open'],
+      [2, 'M2 Open'],
+      [2, 'F2 Half'],
+      [2, 'M2 Half'],
+    ].flatMap(([count, name]) =>
+      Array.from({ length: count }, (_, index) => ({ name, set: index + 1, count })));
+
+    let duration = 0;
+    const steps = [];
+    function addStep(phase, label, seconds, grip) {
+      steps.push({ phase, label, grip, length: seconds * 1000, end: duration += seconds * 1000 });
+    }
+    addStep('ready', 'Gjør deg klar', 10, 0);
+    grips.forEach((_, index) => {
+      if (index > 0) addStep('rest', 'Pause · neste grep', 20, index);
+      addStep('hang', 'Heng', 10, index);
+    });
+    const finished = { phase: 'done', label: 'Økt ferdig' };
+
+    const timer = document.querySelector('.timer');
+    const dial = document.querySelector('.dial');
+    const ui = Object.fromEntries(['phase', 'rep', 'seconds', 'grip', 'grip-count', 'previous', 'start', 'next']
+      .map(id => [id, document.getElementById(id)]));
+    let elapsed = 0;
+    let startedAt = null;
+    let frame, currentStep, lock;
+
+    async function keepScreenOn() {
+      if (!navigator.wakeLock || document.hidden || startedAt === null || lock && !lock.released) return;
+      try {
+        lock = await navigator.wakeLock.request('screen');
+        if (startedAt === null) await lock.release();
+      } catch { /* Timeren virker også uten skjermlås. */ }
+    }
+
+    function render() {
+      const index = elapsed === duration ? steps.length : steps.findIndex(step => elapsed < step.end);
+      const step = steps[index] || finished;
+      if (index !== currentStep) {
+        const grip = grips[step.grip];
+        timer.dataset.phase = step.phase;
+        ui.phase.textContent = step.label;
+        ui.rep.textContent = grip ? `Heng ${step.grip + 1} av ${grips.length}` : `${grips.length} av ${grips.length} heng`;
+        ui.grip.textContent = grip?.name ?? '';
+        ui['grip-count'].textContent = grip ? `${grip.set}/${grip.count}` : '';
+        ui.previous.disabled = index === 0;
+        ui.next.disabled = index >= steps.length - 1;
+        currentStep = index;
+      }
+      const remaining = step === finished ? 0 : step.end - elapsed;
+      const clock = `0:${String(Math.ceil(remaining / 1000)).padStart(2, '0')}`;
+      if (ui.seconds.textContent !== clock) ui.seconds.textContent = clock;
+      dial.style.setProperty('--arc', `${step === finished ? 360 : 360 * remaining / step.length}deg`);
+    }
+
+    function jumpTo(index) {
+      const step = steps[index];
+      elapsed = step.end - step.length;
+      if (startedAt !== null) startedAt = performance.now() - elapsed;
+      render();
+    }
+
+    function stop() {
+      startedAt = null;
+      cancelAnimationFrame(frame);
+      lock?.release().catch(() => {});
+      ui.start.textContent = 'Start';
+    }
+
+    function tick(now) {
+      elapsed = Math.min(duration, Math.max(elapsed, now - startedAt));
+      render();
+      if (elapsed < duration) frame = requestAnimationFrame(tick);
+      else stop();
+    }
+
+    ui.start.onclick = () => {
+      const now = performance.now();
+      if (startedAt === null) {
+        if (elapsed === duration) elapsed = 0;
+        startedAt = now - elapsed;
+        ui.start.textContent = 'Pause';
+        keepScreenOn();
+        tick(now);
+      } else {
+        elapsed = Math.min(duration, Math.max(elapsed, now - startedAt));
+        stop();
+        render();
+      }
+    };
+    ui.previous.onclick = () => jumpTo(currentStep - 1);
+    ui.next.onclick = () => jumpTo(currentStep + 1);
+    document.addEventListener('visibilitychange', keepScreenOn);
+    render();
+  </script>
+</body>
+</html>
