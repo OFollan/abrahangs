@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="nb">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -27,8 +27,8 @@
         max(calc(var(--trim) + 10px), env(safe-area-inset-left));
       background: var(--face);
     }
-    .timer[data-phase="hang"] { --face: #802337; --accent: #ffe0a0; }
-    .timer[data-phase="rest"] { --face: #173d31; --accent: #c7e8d4; }
+    .timer[data-phase="hang"] { --face: #173d31; --accent: #c7e8d4; }
+    .timer[data-phase="rest"] { --face: #802337; --accent: #ffe0a0; }
     .status, .readout, .controls { width: min(100%, 440px); }
     .garland {
       position: absolute;
@@ -120,7 +120,7 @@
     .controls { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 8px; }
     button {
       min-height: 50px;
-      padding: 0 8px;
+      padding: 0 6px;
       border: 0;
       border-radius: 12px;
       background: #ffffff17;
@@ -157,26 +157,26 @@
 </head>
 <body>
   <main class="timer" aria-label="Abrahangs">
-    <div class="garland" role="progressbar" aria-label="Framdrift i økta" aria-valuenow="0">
+    <div class="garland" role="progressbar" aria-label="Session progress" aria-valuenow="0">
       <span></span><span></span><span></span><span></span>
     </div>
     <header class="status">
-      <span id="phase" role="status">Klar</span>
-      <span id="rep">Heng 1 av 20</span>
+      <span id="phase" role="status">Ready</span>
+      <span id="rep">Hang 1 of 20</span>
     </header>
     <div class="readout">
       <div class="dial"><span id="seconds" role="timer">0:10</span></div>
       <h1 aria-live="polite" aria-atomic="true"><span id="grip">Half 4</span> <span id="grip-count">1/6</span></h1>
     </div>
     <div class="controls">
-      <button id="previous" type="button" disabled>Forrige</button>
+      <button id="previous" type="button" disabled>Previous</button>
       <button id="start" type="button">Start</button>
-      <button id="next" type="button">Neste</button>
+      <button id="next" type="button">Next</button>
     </div>
     <div class="confetti" aria-hidden="true"></div>
   </main>
   <script>
-    // Grepsrekkefølge fra Emils følg-med-video: https://youtu.be/3FNZdixeuZw
+    // Grip order from Emil's follow-along video: https://youtu.be/3FNZdixeuZw
     const grips = [
       [6, 'Half 4'],
       [6, 'F3 Open'],
@@ -193,10 +193,10 @@
       steps.push({ phase, label, grip, length: seconds * 1000, end: duration += seconds * 1000 });
     }
     grips.forEach((_, index) => {
-      if (index > 0) addStep('rest', 'Pause · neste grep', 20, index);
-      addStep('hang', 'Heng', 10, index);
+      if (index > 0) addStep('rest', 'Rest · next grip', 20, index);
+      addStep('hang', 'Hang', 10, index);
     });
-    const finished = { phase: 'done', label: 'Økt ferdig' };
+    const finished = { phase: 'done', label: 'Session complete' };
 
     const timer = document.querySelector('.timer');
     const dial = document.querySelector('.dial');
@@ -221,7 +221,7 @@
           .then(response => response.arrayBuffer())
           .then(bytes => audio.decodeAudioData(bytes))
           .catch(() => { greeting = undefined; });
-      } catch { /* Timeren virker også uten lyd. */ }
+      } catch { /* The timer still works without audio. */ }
     }
 
     function chime(frequency = 1047, length = .24) {
@@ -267,7 +267,7 @@
       try {
         lock = await navigator.wakeLock.request('screen');
         if (startedAt === null) await lock.release();
-      } catch { /* Timeren virker også uten skjermlås. */ }
+      } catch { /* The timer still works without a wake lock. */ }
     }
 
     function delayRemaining(now) {
@@ -296,14 +296,14 @@
       const ready = startedAt === null && elapsed === 0;
       const phase = delay || ready ? 'ready' : step.phase;
       const countdown = phase === 'rest' && seconds <= 3;
-      let label = countdown ? 'Klar til heng' : step.label;
-      if (delay) label = `Starter om ${delay} s`;
-      else if (ready) label = 'Klar';
+      let label = countdown ? 'Get ready to hang' : step.label;
+      if (delay) label = `Starting in ${delay} s`;
+      else if (ready) label = 'Ready';
       if (timer.dataset.phase !== phase) timer.dataset.phase = phase;
       if (ui.phase.textContent !== label) ui.phase.textContent = label;
       if (index !== currentStep) {
         const grip = grips[step.grip];
-        ui.rep.textContent = grip ? `Heng ${step.grip + 1} av ${grips.length}` : `${grips.length} av ${grips.length} heng`;
+        ui.rep.textContent = grip ? `Hang ${step.grip + 1} of ${grips.length}` : `${grips.length} of ${grips.length} hangs`;
         ui.grip.textContent = grip?.name ?? '';
         ui['grip-count'].textContent = grip ? `${grip.set}/${grip.count}` : '';
         ui.previous.disabled = index === 0;
