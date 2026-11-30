@@ -12,6 +12,7 @@
     .timer {
       --face: #4d1525;
       --accent: #f6d996;
+      --trim: clamp(16px, 5vw, 26px);
       position: relative;
       display: grid;
       grid-template-rows: auto 1fr auto;
@@ -20,54 +21,81 @@
       gap: clamp(12px, 3vh, 28px);
       min-height: 100vh;
       min-height: 100dvh;
-      padding: max(24px, calc(env(safe-area-inset-top) + 10px))
-        max(20px, env(safe-area-inset-right))
-        max(20px, calc(env(safe-area-inset-bottom) + 10px))
-        max(20px, env(safe-area-inset-left));
+      padding: max(calc(var(--trim) + 16px), calc(env(safe-area-inset-top) + 10px))
+        max(calc(var(--trim) + 10px), env(safe-area-inset-right))
+        max(calc(var(--trim) + 16px), calc(env(safe-area-inset-bottom) + 10px))
+        max(calc(var(--trim) + 10px), env(safe-area-inset-left));
       background: var(--face);
     }
     .timer[data-phase="hang"] { --face: #802337; --accent: #ffe0a0; }
     .timer[data-phase="rest"] { --face: #173d31; --accent: #c7e8d4; }
-    .top, .readout, .controls { width: min(100%, 440px); }
+    .status, .readout, .controls { width: min(100%, 440px); }
     .garland {
-      position: relative;
+      position: absolute;
+      inset: 0;
       overflow: hidden;
-      height: clamp(36px, 11vw, 48px);
-      margin-bottom: 16px;
-      border: 1px solid #ffde9759;
-      border-radius: 45% 45% 50% 50% / 40% 40% 54% 54%;
-      background: #132b21;
+      container-type: size;
+      pointer-events: none;
       --decorations:
-        radial-gradient(circle at 15px 14px, #fff8cf 2px, #ffca6f 3px 5px, transparent 7px) 0 3px / 56px 36px repeat-x,
-        radial-gradient(circle at 40px 16px, #ffaca5 2px, #cf324b 3px 6px, transparent 7px) 0 5px / 56px 36px repeat-x,
-        radial-gradient(circle at 4px 5px, #fff2b5b8 1px, transparent 2px) 0 0 / 23px 16px,
+        radial-gradient(circle at 11px 47%, #fff8cf 1px, #ffca6f 2px 3px, transparent 5px) 0 0 / 38px 100% repeat-x,
+        radial-gradient(circle at 29px 57%, #ffaca5 1px, #cf324b 2px 4px, transparent 5px) 0 0 / 38px 100% repeat-x,
+        radial-gradient(circle at 3px 4px, #fff2b591 .7px, transparent 1.5px) 0 0 / 19px 13px,
         repeating-linear-gradient(128deg, #1c4632 0 6px, #29583b 6px 10px, #386747 10px 12px);
-      box-shadow: 0 2px 7px #260b1c80;
     }
-    .garland::before, .garland::after {
+    .garland span {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: calc(100cqw - var(--trim));
+      height: var(--trim);
+      transform: rotate(var(--turn, 0deg));
+      transform-origin: top left;
+      border-bottom: 1px solid #ffde9759;
+      background: #132b21;
+    }
+    .garland span:nth-child(even) { width: calc(100cqh - var(--trim)); }
+    .garland span:nth-child(2) { left: 100%; --turn: 90deg; }
+    .garland span:nth-child(3) { top: 100%; left: 100%; --turn: 180deg; }
+    .garland span:nth-child(4) { top: 100%; --turn: 270deg; }
+    .garland span::before, .garland span::after {
       content: "";
       position: absolute;
       inset: 0;
       background: var(--decorations);
     }
-    .garland::before { opacity: .35; }
-    .garland::after { clip-path: inset(0 calc(100% - var(--progress, 0%)) 0 0); }
+    .garland span::before { opacity: .45; }
+    .garland span::after { clip-path: inset(0 calc(100% - var(--progress, 0%)) 0 0); }
     .status { display: flex; justify-content: space-between; align-items: center; font-size: .85rem; }
     #phase { color: var(--accent); font-weight: 750; }
     #rep { color: #f4e4d5; }
     .dial {
+      --wreath-width: clamp(10px, 4.5vw, 21px);
+      position: relative;
+      isolation: isolate;
       display: grid;
       place-items: center;
       width: min(86%, 332px, 48dvh);
       aspect-ratio: 1;
       margin: 0 auto clamp(12px, 3vh, 26px);
       border-radius: 50%;
-      background: conic-gradient(var(--accent) var(--arc, 360deg), #ffffff25 0);
+      background: #ffffff0e;
+    }
+    .dial::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: 50%;
+      background:
+        repeating-conic-gradient(from 7deg, #fff1ba 0 1deg, #e1a851 1deg 2deg, transparent 2deg 30deg),
+        repeating-conic-gradient(from 22deg, #ffafa2 0 1deg, #cd3d50 1deg 2.7deg, transparent 2.7deg 30deg),
+        repeating-conic-gradient(#22513b 0 2deg, #3e7951 2deg 4deg, #285f43 4deg 7deg, #163e2d 7deg 9deg);
+      mask-image: conic-gradient(#000 var(--arc, 360deg), transparent 0);
     }
     #seconds {
       display: grid;
       place-items: center;
-      width: calc(100% - 12px);
+      width: calc(100% - var(--wreath-width) - var(--wreath-width));
       aspect-ratio: 1;
       border-radius: 50%;
       background: var(--face);
@@ -129,12 +157,12 @@
 </head>
 <body>
   <main class="timer" aria-label="Abrahangs">
-    <header class="top">
-      <div class="garland" role="progressbar" aria-label="Framdrift i økta" aria-valuenow="0"></div>
-      <div class="status">
-        <span id="phase" role="status">Klar</span>
-        <span id="rep">Heng 1 av 20</span>
-      </div>
+    <div class="garland" role="progressbar" aria-label="Framdrift i økta" aria-valuenow="0">
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <header class="status">
+      <span id="phase" role="status">Klar</span>
+      <span id="rep">Heng 1 av 20</span>
     </header>
     <div class="readout">
       <div class="dial"><span id="seconds" role="timer">0:10</span></div>
@@ -173,6 +201,8 @@
     const timer = document.querySelector('.timer');
     const dial = document.querySelector('.dial');
     const garland = document.querySelector('.garland');
+    const edges = [...garland.children];
+    let edgeLengths = edges.map(edge => edge.offsetWidth);
     const confetti = document.querySelector('.confetti');
     const ui = Object.fromEntries(['phase', 'rep', 'seconds', 'grip', 'grip-count', 'previous', 'start', 'next']
       .map(id => [id, document.getElementById(id)]));
@@ -244,6 +274,19 @@
       return startedAt === null ? 0 : Math.min(startDelay, Math.max(0, startedAt + elapsed - now));
     }
 
+    function updateGarland() {
+      const progress = elapsed / duration;
+      let pixels = progress * edgeLengths.reduce((total, length) => total + length, 0);
+      edges.forEach((edge, index) => {
+        const length = edgeLengths[index];
+        const filled = Math.max(0, Math.min(1, pixels / (length || 1)));
+        edge.style.setProperty('--progress', `${filled * 100}%`);
+        pixels -= length;
+      });
+      const percent = String(Math.floor(progress * 100));
+      if (garland.getAttribute('aria-valuenow') !== percent) garland.setAttribute('aria-valuenow', percent);
+    }
+
     function render(now = performance.now()) {
       const index = elapsed === duration ? steps.length : steps.findIndex(step => elapsed < step.end);
       const step = steps[index] || finished;
@@ -274,11 +317,8 @@
       const clock = `0:${String(seconds).padStart(2, '0')}`;
       const secondChanged = ui.seconds.textContent !== clock;
       if (secondChanged) ui.seconds.textContent = clock;
-      dial.style.setProperty('--arc', `${step === finished ? 360 : 360 * remaining / step.length}deg`);
-      const progress = elapsed / duration * 100;
-      garland.style.setProperty('--progress', `${progress}%`);
-      const progressPercent = String(Math.floor(progress));
-      if (garland.getAttribute('aria-valuenow') !== progressPercent) garland.setAttribute('aria-valuenow', progressPercent);
+      dial.style.setProperty('--arc', `${step === finished ? 0 : 360 * seconds * 1000 / step.length}deg`);
+      updateGarland();
       return countdown && secondChanged;
     }
 
@@ -327,6 +367,10 @@
     ui.previous.onclick = () => jumpTo(currentStep - 1);
     ui.next.onclick = () => jumpTo(currentStep + 1);
     document.addEventListener('visibilitychange', keepScreenOn);
+    new ResizeObserver(() => {
+      edgeLengths = edges.map(edge => edge.offsetWidth);
+      updateGarland();
+    }).observe(garland);
     render();
   </script>
 </body>
