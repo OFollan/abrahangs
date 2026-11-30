@@ -166,7 +166,7 @@
     </div>
     <div class="readout">
       <p id="phase" role="status">Ready</p>
-      <div class="dial"><span id="seconds" role="timer">0:10</span></div>
+      <div class="dial"><span id="seconds" role="timer">10</span></div>
       <h1 aria-live="polite" aria-atomic="true"><span id="grip">Half 4</span> <span id="grip-count">1/6</span></h1>
     </div>
     <div class="controls">
@@ -315,7 +315,7 @@
           playGreeting();
         } else if (confetti.firstChild) confetti.replaceChildren();
       }
-      const clock = `0:${String(seconds).padStart(2, '0')}`;
+      const clock = String(seconds);
       const secondChanged = ui.seconds.textContent !== clock;
       if (secondChanged) ui.seconds.textContent = clock;
       dial.style.setProperty('--arc', `${step === finished ? 0 : 360 * remaining / step.length}deg`);
