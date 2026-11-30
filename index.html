@@ -300,7 +300,8 @@
       if (delay) label = `Starting in ${delay} s`;
       else if (ready) label = 'Ready';
       if (timer.dataset.phase !== phase) timer.dataset.phase = phase;
-      if (ui.phase.textContent !== label) ui.phase.textContent = label;
+      const labelChanged = ui.phase.textContent !== label;
+      if (labelChanged) ui.phase.textContent = label;
       if (index !== currentStep) {
         const grip = grips[step.grip];
         ui.rep.textContent = grip ? `Hang ${step.grip + 1} of ${grips.length}` : `${grips.length} of ${grips.length} hangs`;
@@ -317,9 +318,9 @@
       const clock = `0:${String(seconds).padStart(2, '0')}`;
       const secondChanged = ui.seconds.textContent !== clock;
       if (secondChanged) ui.seconds.textContent = clock;
-      dial.style.setProperty('--arc', `${step === finished ? 0 : 360 * seconds * 1000 / step.length}deg`);
+      dial.style.setProperty('--arc', `${step === finished ? 0 : 360 * remaining / step.length}deg`);
       updateGarland();
-      return countdown && secondChanged;
+      return (delay > 0 && delay <= 3 && labelChanged) || (countdown && secondChanged);
     }
 
     function jumpTo(index) {
