@@ -30,16 +30,28 @@
     .timer[data-phase="rest"] { --face: #173d31; --accent: #c7e8d4; }
     .top, .readout, .controls { width: min(100%, 440px); }
     .garland {
-      height: 22px;
+      position: relative;
+      overflow: hidden;
+      height: clamp(36px, 11vw, 48px);
       margin-bottom: 16px;
-      border-radius: 48% 48% 50% 50%;
-      background:
-        radial-gradient(circle at 12px 8px, #fff8cf 1px, #ffca6f 2px 3px, transparent 5px) 0 2px / 43px 22px repeat-x,
-        radial-gradient(circle at 33px 9px, #ffaca5 1px, #cf324b 2px 4px, transparent 5px) 0 4px / 43px 22px repeat-x,
-        radial-gradient(circle at 4px 5px, #fff2b591 .7px, transparent 1.5px) 0 0 / 19px 13px,
+      border: 1px solid #ffde9759;
+      border-radius: 45% 45% 50% 50% / 40% 40% 54% 54%;
+      background: #132b21;
+      --decorations:
+        radial-gradient(circle at 15px 14px, #fff8cf 2px, #ffca6f 3px 5px, transparent 7px) 0 3px / 56px 36px repeat-x,
+        radial-gradient(circle at 40px 16px, #ffaca5 2px, #cf324b 3px 6px, transparent 7px) 0 5px / 56px 36px repeat-x,
+        radial-gradient(circle at 4px 5px, #fff2b5b8 1px, transparent 2px) 0 0 / 23px 16px,
         repeating-linear-gradient(128deg, #1c4632 0 6px, #29583b 6px 10px, #386747 10px 12px);
       box-shadow: 0 2px 7px #260b1c80;
     }
+    .garland::before, .garland::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: var(--decorations);
+    }
+    .garland::before { opacity: .35; }
+    .garland::after { clip-path: inset(0 calc(100% - var(--progress, 0%)) 0 0); }
     .status { display: flex; justify-content: space-between; align-items: center; font-size: .85rem; }
     #phase { color: var(--accent); font-weight: 750; }
     #rep { color: #f4e4d5; }
@@ -118,7 +130,7 @@
 <body>
   <main class="timer" aria-label="Abrahangs">
     <header class="top">
-      <div class="garland" aria-hidden="true"></div>
+      <div class="garland" role="progressbar" aria-label="Framdrift i økta" aria-valuenow="0"></div>
       <div class="status">
         <span id="phase" role="status">Klar</span>
         <span id="rep">Heng 1 av 20</span>
@@ -160,6 +172,7 @@
 
     const timer = document.querySelector('.timer');
     const dial = document.querySelector('.dial');
+    const garland = document.querySelector('.garland');
     const confetti = document.querySelector('.confetti');
     const ui = Object.fromEntries(['phase', 'rep', 'seconds', 'grip', 'grip-count', 'previous', 'start', 'next']
       .map(id => [id, document.getElementById(id)]));
@@ -174,7 +187,7 @@
       try {
         audio ??= new Audio();
         audio.resume().catch(() => {});
-        greeting ??= fetch('merry-christmas.wav')
+        greeting ??= fetch('merry-christmas.wav?v=god-jul')
           .then(response => response.arrayBuffer())
           .then(bytes => audio.decodeAudioData(bytes))
           .catch(() => { greeting = undefined; });
@@ -262,6 +275,10 @@
       const secondChanged = ui.seconds.textContent !== clock;
       if (secondChanged) ui.seconds.textContent = clock;
       dial.style.setProperty('--arc', `${step === finished ? 360 : 360 * remaining / step.length}deg`);
+      const progress = elapsed / duration * 100;
+      garland.style.setProperty('--progress', `${progress}%`);
+      const progressPercent = String(Math.floor(progress));
+      if (garland.getAttribute('aria-valuenow') !== progressPercent) garland.setAttribute('aria-valuenow', progressPercent);
       return countdown && secondChanged;
     }
 
